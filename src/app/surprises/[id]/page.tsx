@@ -98,6 +98,7 @@ export default function SurpriseDetailPage() {
                       </div>
                       <p className="text-right">
                         <span className="block font-display text-xl font-semibold tabular">{fmt(q.priceUsd)}</span>
+                        <span className="block text-[11px] text-ink-500">Delivery included</span>
                         <span className="text-[11px] text-ink-500">{dateTime(q.createdAt)}</span>
                       </p>
                     </div>

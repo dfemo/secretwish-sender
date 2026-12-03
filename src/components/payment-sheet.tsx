@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CreditCard, ExternalLink, Lock, ShieldCheck } from "lucide-react";
+import { ExternalLink, Lock, ShieldCheck } from "lucide-react";
 import { api, useApi, useMutation } from "@/shared/lib/api";
 import { useSession } from "@/shared/lib/session";
 import { Badge, Button, cx, Notice, Spinner } from "@/shared/ui/primitives";
@@ -13,15 +13,15 @@ const blurb: Record<Option["provider"], string> = {
   Paystack: "Cards, bank transfer and USSD in Nigeria.",
   Flutterwave: "Cards, bank transfer and mobile money across Africa.",
   Stripe: "Cards from anywhere in the world.",
-  Simulated: "Pretend payment for trying SecretWish out. No money moves.",
+  Simulated: "Pretend payment for trying VeilWish out. No money moves.",
 };
 
 /**
- * Pay for an order or a cash gift. The sender picks one of the payment engines SecretWish has switched on and pays on that
- * provider's own secure page (card details never reach SecretWish); they come back to /payments/return, where the payment is checked
+ * Pay for an order or a cash gift. The sender picks one of the payment engines VeilWish has switched on and pays on that
+ * provider's own secure page (card details never reach VeilWish); they come back to /payments/return, where the payment is checked
  * with the provider. The Simulated engine, while it's on, pays in place with test buttons.
  */
-export function PaymentSheet({ order, method, onClose, onPaid, payPath }: { order: { id: string; reference: string; total: number } | null; method: string; onClose: () => void; onPaid: () => void; /** Defaults to the order's pay endpoint; cash gifts pass their own. */ payPath?: string }) {
+export function PaymentSheet({ order, onClose, onPaid, payPath }: { order: { id: string; reference: string; total: number } | null; onClose: () => void; onPaid: () => void; /** Defaults to the order's pay endpoint; cash gifts pass their own. */ payPath?: string }) {
   const { fmt, currency } = useSession();
   const kind = payPath?.includes("/cash-gifts/") ? "cashGift" : "order";
   const { data: options, error: optionsError } = useApi<Option[]>(order ? `/payments/options?currency=${currency}` : null);
@@ -53,7 +53,6 @@ export function PaymentSheet({ order, method, onClose, onPaid, payPath }: { orde
             {pick && pick.provider !== "Simulated" && pick.currency !== currency && (
               <p className="text-xs text-plum-200">{pick.label} charges in {pick.currency}, at today&apos;s rate.</p>
             )}
-            <p className="mt-4 flex items-center gap-2 text-xs text-plum-200"><CreditCard className="size-4" aria-hidden /> {method}</p>
           </div>
 
           {optionsError && <Notice tone="danger">{optionsError.message}</Notice>}
@@ -98,7 +97,7 @@ export function PaymentSheet({ order, method, onClose, onPaid, payPath }: { orde
                 Continue to {pick.provider}
               </Button>
               <p className="flex items-center justify-center gap-1.5 text-xs text-ink-500">
-                <Lock className="size-3.5" aria-hidden /> You&apos;ll pay on {pick.provider}&apos;s secure page; SecretWish never sees your card.
+                <Lock className="size-3.5" aria-hidden /> You&apos;ll pay on {pick.provider}&apos;s secure page; VeilWish never sees your card.
               </p>
             </>
           ) : null}

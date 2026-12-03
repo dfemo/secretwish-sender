@@ -71,9 +71,9 @@ export default function OrdersPage() {
 }
 
 type CashRow = { id: string; reference: string; amountUsd: number; feeUsd: number; totalUsd: number; status: string; createdAt: string; recipient: string; message: string; receivedAt: string | null; thankYouNote: string | null };
-const cashStatus: Record<string, string> = { PaymentPending: "Not paid", PayoutPending: "Paid · SecretWish is sending it", PaidOut: "Sent to their bank", Received: "Received", Paid: "Paid", Failed: "Payment failed" };
+const cashStatus: Record<string, string> = { PaymentPending: "Not paid", PayoutPending: "Paid · VeilWish is sending it", PaidOut: "Sent to their bank", Received: "Received", Paid: "Paid", Failed: "Payment failed", Refunded: "Refunded to you" };
 
-/** Cash the sender has sent through SecretWish. */
+/** Cash the sender has sent through VeilWish. */
 function SentCash() {
   const { data, items, error, loading, reload, setPage } = usePagedApi<CashRow>("/sender/cash-gifts", {}, 20);
   const { fmt } = useSession();

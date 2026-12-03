@@ -34,7 +34,7 @@ export default function OrderTracking() {
 
   const happy = journey.map<TimelineItem>((j) => {
     const e = [...o.events].reverse().find((x) => x.type === j.type);
-    // Recipients not on SecretWish can't confirm with a code, so the sender marks the gift received.
+    // Recipients not on VeilWish can't confirm with a code, so the sender marks the gift received.
     const next = j.type === "delivered" && !o.recipient.onSecretWish && !o.recipient.viaWishlist ? "Mark it as received once they have it." : j.next;
     return { id: j.type, at: e?.at ?? "", title: e && j.type === "dispatched" && o.delivery.courier ? `Picked up by ${o.delivery.courier}` : j.title, detail: e ? e.detail : next, done: !!e };
   });
@@ -129,7 +129,7 @@ export default function OrderTracking() {
           <div className="overflow-hidden rounded-3xl bg-gradient-to-b from-plum-800 to-plum-950 p-6 text-ivory-50">
             <dl className="space-y-1.5 text-sm">
               <div className="flex justify-between"><dt className="text-plum-200">Subtotal</dt><dd className="tabular">{fmt(total.subtotal)}</dd></div>
-              <div className="flex justify-between"><dt className="text-plum-200">Delivery</dt><dd className="tabular">{total.deliveryFee ? fmt(total.deliveryFee) : "Free"}</dd></div>
+              <div className="flex justify-between"><dt className="text-plum-200">Delivery</dt><dd className="tabular">{total.deliveryFee ? fmt(total.deliveryFee) : total.deliveryIncluded ? "Included" : "Free"}</dd></div>
               {!!total.discount && <div className="flex justify-between"><dt className="text-plum-200">Discount</dt><dd className="tabular">−{fmt(total.discount)}</dd></div>}
               <div className="flex justify-between"><dt className="text-plum-200">VAT</dt><dd className="tabular">{fmt(total.tax)}</dd></div>
             </dl>
@@ -160,7 +160,7 @@ export default function OrderTracking() {
         </div>
       </div>
       <OrderActionDialog action={action} basePath="/sender" orderId={o.id} onClose={() => setAction(null)} />
-      <PaymentSheet order={paying ? { id: o.id, reference: o.reference, total: o.money.total } : null} method="Card" onClose={() => setPaying(false)} onPaid={() => setPaying(false)} />
+      <PaymentSheet order={paying ? { id: o.id, reference: o.reference, total: o.money.total } : null} onClose={() => setPaying(false)} onPaid={() => setPaying(false)} />
     </>
   );
 }

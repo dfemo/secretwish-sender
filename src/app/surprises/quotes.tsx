@@ -4,12 +4,17 @@ import { InvoicePages, type Invoice } from "@/shared/ui/invoice";
 
 export type Quote = {
   id: string; description: string; priceUsd: number; overBudget: boolean; status: string; createdAt: string; invoice: Invoice | null;
+  /** False when the store can't take orders now (for example, it was suspended after quoting). */
+  available: boolean;
   vendor: { name: string; rating: number; city: string; description?: string; onTimeRate?: number };
 };
 
-/** Choose & checkout while the quote is open, otherwise its status. */
+/** Choose & checkout while the quote is open and its store is taking orders, otherwise its status. */
 export function QuoteAction({ requestStatus, q, onChoose }: { requestStatus: string; q: Quote; onChoose: () => void }) {
-  return q.status === "Submitted" && requestStatus !== "Accepted" ? (
+  const open = q.status === "Submitted" && requestStatus !== "Accepted";
+  return open && !q.available ? (
+    <span className="text-xs text-ink-500">This store isn&apos;t taking orders right now</span>
+  ) : open ? (
     <Button size="sm" onClick={onChoose}>Choose & checkout</Button>
   ) : (
     <StatusBadge status={q.status} />
@@ -30,6 +35,7 @@ export function CompareQuotes({ quotes: all, requestStatus, fmt, onChoose }: { q
               <Star className="size-3 fill-gold-500 text-gold-500" aria-hidden /> {q.vendor.rating.toFixed(1)} · {q.vendor.city}
             </p>
             <p className="mt-2 font-display text-2xl font-semibold tabular">{fmt(q.priceUsd)}</p>
+            <p className="text-[11px] text-ink-500">Delivery included</p>
             <div className="mt-1 flex flex-wrap gap-1.5">
               {q.overBudget ? <Badge tone="warning">Outside your range</Badge> : <Badge tone="success">Within budget</Badge>}
               {quotes.length > 1 && q.priceUsd === cheapest && <Badge tone="gold">Lowest price</Badge>}

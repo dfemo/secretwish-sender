@@ -173,7 +173,7 @@ export default function SurprisesPage() {
                         </div>
                         <p className="text-right">
                           <span className="block font-display text-xl font-semibold tabular">{fmt(q.priceUsd)}</span>
-                          {s.items.length > 1 && <span className="text-[11px] text-ink-500">all {s.items.length} items</span>}
+                          <span className="text-[11px] text-ink-500">{s.items.length > 1 ? `all ${s.items.length} items, ` : ""}delivery included</span>
                         </p>
                       </div>
                       {q.description && <p className="mt-2 line-clamp-4 text-[13px] whitespace-pre-line text-ink-700">{q.description}</p>}
@@ -275,7 +275,7 @@ export default function SurprisesPage() {
           <Field label="Recipient's first name" required error={errors.recipientName}>
             {(id, d) => <Input id={id} aria-describedby={d} aria-invalid={!!errors.recipientName} value={form.recipientName} onChange={(e) => setForm({ ...form, recipientName: e.target.value })} />}
           </Field>
-          <Field label="Recipient's email (optional)" error={errors.recipientEmail ?? create.error?.errors?.recipientEmail?.[0]} hint="If they're not on SecretWish, you can invite them after delivery. Vendors never see it.">
+          <Field label="Recipient's email (optional)" error={errors.recipientEmail ?? create.error?.errors?.recipientEmail?.[0]} hint="If they're not on VeilWish, you can invite them after delivery. Vendors never see it.">
             {(id, d) => <Input id={id} aria-describedby={d} aria-invalid={!!errors.recipientEmail} type="email" autoComplete="off" value={form.recipientEmail} onChange={(e) => setForm({ ...form, recipientEmail: e.target.value })} placeholder="name@example.com" />}
           </Field>
           <Field label="City">

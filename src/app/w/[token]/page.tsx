@@ -16,19 +16,19 @@ type Shared = {
   id: string; title: string; description: string; occasion: string; eventDate: string; visibility: string; token: string; currency?: string;
   owner: { firstName: string; city: string };
   items: SharedWish[];
-  /** Open; Fulfilled (every wish gifted, others can still give); Closed by SecretWish (no more gifts). */
+  /** Open; Fulfilled (every wish gifted, others can still give); Closed by VeilWish (no more gifts). */
   state: "Open" | "Fulfilled" | "Closed";
   closed: boolean;
-  /** Thanks / NoLongerNeeded when the owner closed it (note = their message, if they shared it), Staff when SecretWish did. */
+  /** Thanks / NoLongerNeeded when the owner closed it (note = their message, if they shared it), Staff when VeilWish did. */
   closure: { at: string; kind: "Thanks" | "NoLongerNeeded" | "Staff"; note: string | null } | null;
-  /** Gifts from this list are delivered by SecretWish via its hub. */
+  /** Gifts from this list are delivered by VeilWish via its hub. */
   viaHub?: boolean;
   gifts: number;
   gifters: number;
   /** Times each wish has been gifted, by item id. */
   giftCounts: Record<string, number>;
   isBirthday?: boolean;
-  /** Blacklisted by SecretWish (the list or its owner): it can be seen but not gifted from. */
+  /** Blacklisted by VeilWish (the list or its owner): it can be seen but not gifted from. */
   blacklisted?: boolean;
   blockedReason?: string | null;
   /** Why you can't gift anything yet (no date of birth on your account), or null. */
@@ -78,7 +78,7 @@ export default function SharedWishlistPage() {
             {data.state === "Closed" && <Badge tone="neutral" icon={Lock}>Closed</Badge>}
             {data.gifts > 0 && <Badge tone="plum">{giftedTimes(data.gifts)}</Badge>}
             {data.gifters > 1 && <Badge tone="gold">Multiple gifters</Badge>}
-            {data.viaHub && <Badge tone="info">To be delivered by a SecretWish agent</Badge>}
+            {data.viaHub && <Badge tone="info">To be delivered by a VeilWish agent</Badge>}
             {data.isBirthday && <Badge tone="gold" icon={CalendarHeart}>Birthday wishlist</Badge>}
           </div>
         </div>
@@ -91,7 +91,7 @@ export default function SharedWishlistPage() {
           </Notice>
         ) : (
           <Notice className="mb-6" tone="info" title="This wishlist is closed">
-            SecretWish has closed {data.owner.firstName}&apos;s list, so it can&apos;t receive more gifts. You can still look through it.
+            VeilWish has closed {data.owner.firstName}&apos;s list, so it can&apos;t receive more gifts. You can still look through it.
           </Notice>
         ))}
       {data.blacklisted && (

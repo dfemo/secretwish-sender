@@ -8,7 +8,7 @@ import { Button, Card, Field, Input, Notice } from "@/shared/ui/primitives";
 import { useToast } from "@/shared/ui/overlay";
 import type { SenderOrder } from "@/lib/types";
 
-/** For recipients who aren't on SecretWish: once the gift is delivered, email them an invitation to join. */
+/** For recipients who aren't on VeilWish: once the gift is delivered, email them an invitation to join. */
 export function InviteRecipient({ order, onSent }: { order: SenderOrder; onSent: (o: SenderOrder) => void }) {
   const r = order.recipient;
   const toast = useToast();
@@ -21,10 +21,10 @@ export function InviteRecipient({ order, onSent }: { order: SenderOrder; onSent:
   return (
     <Card className="p-6">
       <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.12em] text-ink-500 uppercase">
-        <Mail className="size-4 text-plum-600" aria-hidden /> Invite {first} to SecretWish
+        <Mail className="size-4 text-plum-600" aria-hidden /> Invite {first} to VeilWish
       </p>
       <p className="mt-2 text-sm text-ink-700">
-        {first} isn&apos;t on SecretWish yet. {delivered ? "Send them an invitation to make their own wishlist." : "Once the gift is delivered you can email them an invitation to make their own wishlist."}
+        {first} isn&apos;t on VeilWish yet. {delivered ? "Send them an invitation to make their own wishlist." : "Once the gift is delivered you can email them an invitation to make their own wishlist."}
         {order.gift.revealSender ? " The email says it's from you." : " The email doesn't say who sent the gift."} It never mentions the price.
       </p>
       {r.invitedAt && (
@@ -46,7 +46,7 @@ export function InviteRecipient({ order, onSent }: { order: SenderOrder; onSent:
             onClick={async () => {
               const o = await invite.run();
               if (o) {
-                toast({ tone: "success", title: "Invitation sent", body: `We emailed ${first} an invitation to join SecretWish.` });
+                toast({ tone: "success", title: "Invitation sent", body: `We emailed ${first} an invitation to join VeilWish.` });
                 onSent(o);
               }
             }}

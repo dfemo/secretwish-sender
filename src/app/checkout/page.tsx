@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { PayingAccepts } from "@/shared/ui/legal";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Check, CreditCard, Eye, EyeOff, Landmark, Lock, MapPin, Package, Warehouse } from "lucide-react";
+import { ArrowLeft, Check, Eye, EyeOff, Lock, MapPin, Package, Warehouse } from "lucide-react";
 import { api, ApiError, useApi, useMutation } from "@/shared/lib/api";
 import { useSession } from "@/shared/lib/session";
 import { date } from "@/shared/lib/format";
@@ -13,10 +14,13 @@ import { PaymentSheet } from "@/components/payment-sheet";
 import { usePlanChoice, type PlanCatalog } from "@/shared/ui/pricing";
 import type { Product } from "@/lib/types";
 
-type Pricing = { unit: number; qty: number; subtotal: number; deliveryFee: number; discount: number; tax: number; total: number; freeSample: boolean; planRequired: boolean; promoMessage?: string };
-/** viaHub: the list's gifts are delivered through SecretWish (its owner asked, or they come from several vendors). */
+type Pricing = { unit: number; qty: number; subtotal: number; deliveryFee: number; discount: number; tax: number; total: number; freeSample: boolean; planRequired: boolean; promoMessage?: string; /** promoMessage says why the code can't be used. */ promoRefused?: boolean };
+/** viaHub: the list's gifts are delivered through VeilWish (its owner asked, or they come from several vendors). */
 type SharedWl = { title: string; token: string; owner: { firstName: string; city: string }; items: { id: string; notes: string; quantity: number }[]; viaHub?: boolean };
-type Surprise = { id: string; title: string; items: { id: string; name: string; emoji: string; quantity: number; notes: string }[]; budgetMin: number; budgetMax: number; recipientName: string; recipientEmail?: string | null; deliveryCity: string; wishlistToken?: string | null; wishlistItemId?: string | null; quotes: { id: string; description: string; priceUsd: number; overBudget: boolean; status: string; vendor: { name: string } }[] };
+type Surprise = { id: string; title: string; items: { id: string; name: string; emoji: string; quantity: number; notes: string }[]; budgetMin: number; budgetMax: number; recipientName: string; recipientEmail?: string | null; deliveryCity: string; neededBy?: string | null; wishlistToken?: string | null; wishlistItemId?: string | null; quotes: { id: string; description: string; priceUsd: number; overBudget: boolean; status: string; available: boolean; vendor: { name: string } }[] };
+
+/** The order saved by "Confirm & pay", with the details it was saved with, so a later change can be noticed. */
+type SavedOrder = { id: string; reference: string; total: number; details: string };
 
 const steps = ["Gift", "Recipient", "Message", "Privacy", "Payment", "Review"] as const;
 const cities = ["Lagos", "Abuja", "Port Harcourt", "Ibadan", "Enugu", "Kano"];
@@ -45,11 +49,12 @@ function CheckoutInner() {
   const [f, setF] = useState({
     quantity: 1, personalisation: "", budgetMin: "", budgetMax: "",
     recipientName: "", recipientPhone: "", recipientEmail: "", deliveryAddress: "", deliveryCity: "Lagos", deliveryOption: "Standard", deliveryDate: "",
-    giftMessage: "", revealSender: false, hidePrice: true, discreetPackaging: true, method: "Card", promoCode: "", viaHub: false,
+    giftMessage: "", revealSender: false, hidePrice: true, discreetPackaging: true, promoCode: "", viaHub: false,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pricing, setPricing] = useState<Pricing | null>(null);
-  const [order, setOrder] = useState<{ id: string; reference: string; total: number } | null>(null);
+  const [promoCodes, setPromoCodes] = useState(false);
+  const [order, setOrder] = useState<SavedOrder | null>(null);
   const [paid, setPaid] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const plans = useApi<PlanCatalog>("/plans/customer");
@@ -61,15 +66,16 @@ function CheckoutInner() {
       const saved = sessionStorage.getItem(draftKey);
       if (!saved) return;
       sessionStorage.removeItem(draftKey);
-      const d = JSON.parse(saved) as { f: typeof f; step: number };
+      const d = JSON.parse(saved) as { f: typeof f; step: number; order?: SavedOrder | null };
       setF((x) => ({ ...x, ...d.f }));
       setStep(d.step);
+      setOrder(d.order ?? null);
     } catch { /* storage blocked: start fresh */ }
     // Only on arrival.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const payForPlan = async (code: string) => {
-    try { sessionStorage.setItem(draftKey, JSON.stringify({ f, step })); } catch { /* storage blocked */ }
+    try { sessionStorage.setItem(draftKey, JSON.stringify({ f, step, order })); } catch { /* storage blocked */ }
     await planChoice.choose(code, false);
   };
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
@@ -78,9 +84,10 @@ function CheckoutInner() {
     if (wlItem) set("quantity", wlItem.quantity);
   }, [wlItem]);
   useEffect(() => {
-    if (request) setF((x) => ({ ...x, recipientName: request.recipientName, recipientEmail: request.recipientEmail ?? "", deliveryCity: request.deliveryCity }));
+    if (request) setF((x) => ({ ...x, recipientName: request.recipientName, recipientEmail: request.recipientEmail ?? "", deliveryCity: request.deliveryCity,
+      deliveryDate: x.deliveryDate || (request.neededBy && request.neededBy >= new Date().toISOString().slice(0, 10) ? request.neededBy : "") }));
   }, [request]);
-  const options = useMemo(() => (p ? p.deliveryOptions : ["Standard", "Express"]), [p]);
+  const options = useMemo(() => (p ? p.deliveryOptions : ["Standard"]), [p]);
   useEffect(() => {
     if (!options.includes(f.deliveryOption)) set("deliveryOption", options[0]);
   }, [options, f.deliveryOption]);
@@ -89,39 +96,41 @@ function CheckoutInner() {
   useEffect(() => {
     if (!productId && !quoteId) return;
     const t = setTimeout(() => {
-      api<{ pricing: Pricing }>("/sender/checkout/quote", { method: "POST", body: { productId, quoteId, quantity: f.quantity, deliveryOption: f.deliveryOption, promoCode: f.promoCode } })
-        .then((r) => setPricing(r.pricing))
+      api<{ pricing: Pricing; promoCodes: boolean }>("/sender/checkout/quote", { method: "POST", body: { productId, quoteId, quantity: f.quantity, deliveryOption: f.deliveryOption, promoCode: f.promoCode, replacesOrderId: order?.id ?? null } })
+        .then((r) => { setPricing(r.pricing); setPromoCodes(r.promoCodes); })
         .catch(() => {});
     }, 200);
     return () => clearTimeout(t);
-  }, [productId, quoteId, f.quantity, f.deliveryOption, f.promoCode]);
+  }, [productId, quoteId, f.quantity, f.deliveryOption, f.promoCode, order?.id]);
 
+  // The recipient chose VeilWish delivery for their list (or its gifts come from several vendors), so it isn't the sender's call.
+  const hubForced = !!wishlist.data?.viaHub;
+  const viaHub = hubForced || f.viaHub;
+  const details = {
+    productId: quoteId ? null : productId, quoteId, quantity: f.quantity, wishlistToken: wlToken, wishlistItemId: itemId,
+    recipientName: f.recipientName, recipientPhone: f.recipientPhone, recipientEmail: f.recipientEmail.trim() || null, deliveryAddress: f.deliveryAddress, deliveryCity: f.deliveryCity,
+    deliveryDate: f.deliveryDate || null, deliveryOption: f.deliveryOption, giftMessage: f.giftMessage, personalisation: f.personalisation,
+    revealSender: f.revealSender, discreetPackaging: f.discreetPackaging, hidePrice: f.hidePrice, promoCode: f.promoCode, viaHub,
+    budgetMin: f.budgetMin ? Number(f.budgetMin) : null, budgetMax: f.budgetMax ? Number(f.budgetMax) : null,
+  };
+  const detailsKey = JSON.stringify(details);
+  // Payment is always for the order as saved, so once anything here differs from it, it has to be saved again first.
+  const changed = !!order && order.details !== detailsKey;
   const create = useMutation(() =>
-    api<{ id: string; reference: string; total: number }>("/sender/orders", {
-      method: "POST",
-      body: {
-        productId: quoteId ? null : productId, quoteId, quantity: f.quantity, wishlistToken: wlToken, wishlistItemId: itemId,
-        recipientName: f.recipientName, recipientPhone: f.recipientPhone, recipientEmail: f.recipientEmail.trim() || null, deliveryAddress: f.deliveryAddress, deliveryCity: f.deliveryCity,
-        deliveryDate: f.deliveryDate || null, deliveryOption: f.deliveryOption, giftMessage: f.giftMessage, personalisation: f.personalisation,
-        revealSender: f.revealSender, discreetPackaging: f.discreetPackaging, hidePrice: f.hidePrice, promoCode: f.promoCode, viaHub: hubForced || f.viaHub,
-        budgetMin: f.budgetMin ? Number(f.budgetMin) : null, budgetMax: f.budgetMax ? Number(f.budgetMax) : null,
-      },
-    }),
+    api<{ id: string; reference: string; total: number }>("/sender/orders", { method: "POST", body: { ...details, replacesOrderId: order?.id ?? null } }),
   );
 
   if ((productId && product.loading) || (wlToken && wishlist.loading) || (quoteId && surprises.loading)) return <PageSkeleton />;
   if (!productId && !quoteId) return <ErrorState error={{ message: "Choose a gift first." }} />;
   if (product.error) return <ErrorState error={product.error.status === 404 ? { message: "This gift is no longer available." } : product.error} onRetry={product.reload} />;
   if (quoteId && !quote) return <ErrorState error={{ message: "That quote is no longer available." }} />;
+  if (quote && !quote.available) return <ErrorState error={{ message: "This store isn't taking orders right now. Please choose another quote." }} />;
 
   const title = quote ? `Custom surprise: ${request!.title}` : p!.name;
   const emoji = quote ? "🎁" : p!.emoji;
   const vendor = quote ? quote.vendor.name : p!.vendor.name;
   const unit = quote ? quote.priceUsd : p!.priceUsd;
   const viaWishlist = !!wishlist.data;
-  // The recipient chose SecretWish delivery for their list (or its gifts come from several vendors), so it isn't the sender's call.
-  const hubForced = !!wishlist.data?.viaHub;
-  const viaHub = hubForced || f.viaHub;
   const today = new Date().toISOString().slice(0, 10);
 
   const validate = (s: number) => {
@@ -138,6 +147,7 @@ function CheckoutInner() {
     }
     if (s === 1 && f.deliveryDate && f.deliveryDate < today) e.deliveryDate = "Pick today or a future date.";
     if (s === 2 && f.giftMessage.length > 300) e.giftMessage = "Keep it to 300 characters.";
+    if (s === 4 && f.promoCode.trim() && pricing?.promoRefused) e.promoCode = pricing.promoMessage ?? "That promo code can't be used.";
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -145,15 +155,17 @@ function CheckoutInner() {
 
   const placeOrder = async () => {
     for (let s = 0; s < steps.length; s++) if (!validate(s)) return setStep(s);
-    // Re-use the saved order if the payment sheet was closed, so we never create duplicates.
-    if (order) return setSheetOpen(true);
+    // Re-use the saved order if the payment sheet was closed, so we never create duplicates. If something has changed since, the new
+    // order replaces it.
+    if (order && !changed) return setSheetOpen(true);
     const r = await create.run();
     if (r) {
-      setOrder(r);
+      setOrder({ ...r, details: detailsKey });
       setSheetOpen(true);
     }
   };
   const serverErrors = create.error instanceof ApiError ? create.error.errors : undefined;
+  const promoError = serverErrors?.promoCode?.[0] ?? (f.promoCode.trim() && pricing?.promoRefused ? pricing.promoMessage : undefined);
 
   if (paid && order)
     return (
@@ -284,7 +296,7 @@ function CheckoutInner() {
                   <Field label="Recipient's phone" required hint="Only shared with the vendor and courier." error={errors.recipientPhone ?? serverErrors?.recipientPhone?.[0]}>
                     {(id, d) => <Input id={id} aria-describedby={d} aria-invalid={!!errors.recipientPhone} type="tel" autoComplete="off" value={f.recipientPhone} onChange={(e) => set("recipientPhone", e.target.value)} placeholder="+234 …" />}
                   </Field>
-                  <Field label="Recipient's email (optional)" className="sm:col-span-2" hint="If they're not on SecretWish, you can invite them to join once the gift is delivered. Never shared with the vendor." error={serverErrors?.recipientEmail?.[0]}>
+                  <Field label="Recipient's email (optional)" className="sm:col-span-2" hint="If they're not on VeilWish, you can invite them to join once the gift is delivered. Never shared with the vendor." error={serverErrors?.recipientEmail?.[0]}>
                     {(id, d) => <Input id={id} aria-describedby={d} type="email" autoComplete="off" value={f.recipientEmail} onChange={(e) => set("recipientEmail", e.target.value)} placeholder="name@example.com" />}
                   </Field>
                   <Field label="Delivery address" required className="sm:col-span-2" error={errors.deliveryAddress ?? serverErrors?.deliveryAddress?.[0]}>
@@ -301,6 +313,9 @@ function CheckoutInner() {
                   </Field>
                 </div>
               )}
+              {quote ? (
+                <Notice tone="success" title="Delivery is included">{quote.vendor.name}&apos;s price covers delivery, so there&apos;s nothing more to pay for it.</Notice>
+              ) : (
               <fieldset>
                 <legend className="mb-2 text-[13px] font-semibold text-ink-700">Delivery option</legend>
                 <div className="space-y-2">
@@ -315,17 +330,18 @@ function CheckoutInner() {
                   ))}
                 </div>
               </fieldset>
+              )}
               <fieldset>
                 <legend className="mb-2 text-[13px] font-semibold text-ink-700">Who delivers it?</legend>
                 {hubForced ? (
                   <Notice tone="info" icon={Warehouse}>
-                    SecretWish delivers gifts from {wishlist.data!.owner.firstName}&apos;s list: the vendor brings it to us, we check it and deliver it with their other gifts.
+                    VeilWish delivers gifts from {wishlist.data!.owner.firstName}&apos;s list: the vendor brings it to us, we check it and deliver it with their other gifts.
                   </Notice>
                 ) : (
                   <div className="space-y-2">
                     {[
-                      { hub: false, title: "The vendor delivers it", body: "Straight from the vendor with their courier. SecretWish agents watch the delivery." },
-                      { hub: true, title: "SecretWish delivers it", body: "The vendor brings it to the SecretWish hub; we check it, then deliver it ourselves. Can take a little longer." },
+                      { hub: false, title: "The vendor delivers it", body: "Straight from the vendor with their courier. VeilWish agents watch the delivery." },
+                      { hub: true, title: "VeilWish delivers it", body: "The vendor brings it to the VeilWish hub; we check it, then deliver it ourselves. Can take a little longer." },
                     ].map((o) => (
                       <label key={String(o.hub)} className={cx("flex cursor-pointer gap-3 rounded-xl border px-4 py-3 text-sm", f.viaHub === o.hub ? "border-plum-500 bg-plum-50" : "border-ink-200 hover:border-plum-200")}>
                         <input type="radio" name="via-hub" checked={f.viaHub === o.hub} onChange={() => set("viaHub", o.hub)} className="mt-0.5 accent-plum-700" />
@@ -361,7 +377,7 @@ function CheckoutInner() {
             <section className="space-y-2" aria-labelledby="s3">
               <h2 id="s3" className="mb-2 font-display text-xl font-semibold">Privacy choices</h2>
               <Switch checked={f.revealSender} onChange={(v) => set("revealSender", v)} label="Reveal my name after delivery" description="Off: the card says “from a secret admirer”. Your name is never shown before the gift arrives." />
-              <Switch checked={f.hidePrice} onChange={(v) => set("hidePrice", v)} label="Hide the price from the recipient" description="No prices on the packing slip, card or their SecretWish account." />
+              <Switch checked={f.hidePrice} onChange={(v) => set("hidePrice", v)} label="Hide the price from the recipient" description="No prices on the packing slip, card or their VeilWish account." />
               <Switch checked={f.discreetPackaging} onChange={(v) => set("discreetPackaging", v)} label="Discreet outer packaging" description="Plain box with no product branding visible." />
               <Notice className="mt-3" tone="plum" icon={f.revealSender ? Eye : EyeOff}>
                 Delivery notifications to the recipient say only that “something special is on its way”.
@@ -371,28 +387,15 @@ function CheckoutInner() {
 
           {step === 4 && (
             <section className="space-y-4" aria-labelledby="s4">
-              <h2 id="s4" className="font-display text-xl font-semibold">Payment method</h2>
-              <Notice tone="gold" icon={Lock} title="Prototype: simulated payments only">
-                You won&apos;t be asked for card details. In production, payment happens in the provider&apos;s secure checkout (e.g. Paystack) and SecretWish never sees your card.
+              <h2 id="s4" className="font-display text-xl font-semibold">Payment</h2>
+              <Notice tone="plum" icon={Lock} title="You'll pay on our payment partner's secure page">
+                After you review your gift, you choose how to pay. VeilWish never sees your card details.
               </Notice>
-              <fieldset className="space-y-2">
-                <legend className="sr-only">Payment method</legend>
-                {[
-                  { v: "Card", label: "Debit or credit card", icon: CreditCard },
-                  { v: "Bank transfer", label: "Bank transfer", icon: Landmark },
-                ].map((m) => (
-                  <label key={m.v} className={cx("flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-sm", f.method === m.v ? "border-plum-500 bg-plum-50" : "border-ink-200")}>
-                    <input type="radio" name="method" checked={f.method === m.v} onChange={() => set("method", m.v)} className="accent-plum-700" />
-                    <m.icon className="size-4 text-plum-600" aria-hidden /> {m.label}
-                    <Badge tone="gold" className="ml-auto">
-                      Sandbox
-                    </Badge>
-                  </label>
-                ))}
-              </fieldset>
-              <Field label="Promo code" hint={pricing?.promoMessage ?? "Try WELCOME5"}>
-                {(id, d) => <Input id={id} aria-describedby={d} value={f.promoCode} onChange={(e) => set("promoCode", e.target.value.toUpperCase())} className="w-48 uppercase" />}
-              </Field>
+              {(promoCodes || f.promoCode) && (
+                <Field label="Promo code (optional)" error={promoError} hint={f.promoCode.trim() && pricing?.promoMessage && !pricing.promoRefused ? pricing.promoMessage : undefined}>
+                  {(id, d) => <Input id={id} aria-describedby={d} maxLength={20} value={f.promoCode} onChange={(e) => { create.setError(null); set("promoCode", e.target.value.toUpperCase()); }} className="w-48 uppercase" />}
+                </Field>
+              )}
             </section>
           )}
 
@@ -402,11 +405,10 @@ function CheckoutInner() {
               <dl className="divide-y divide-ink-100 text-sm">
                 {[
                   ["Gift", `${f.quantity} × ${title}${f.personalisation ? ` · ${f.personalisation}` : ""}`],
-                  ["For", viaWishlist ? `${wishlist.data!.owner.firstName} (wishlist “${wishlist.data!.title}”)` : `${f.recipientName}, ${f.deliveryCity}`],
-                  ["Delivery", `${f.deliveryOption}${f.deliveryDate ? ` · by ${date(f.deliveryDate)}` : ""} · ${viaHub ? "to be delivered by a SecretWish agent" : "to be delivered by the vendor"}`],
+                  ["For", viaWishlist ? `${wishlist.data!.owner.firstName} (wishlist “${wishlist.data!.title}”)` : `${f.recipientName}, ${f.deliveryAddress}, ${f.deliveryCity}`],
+                  ["Delivery", `${quote ? "Included in the price" : f.deliveryOption}${f.deliveryDate ? ` · by ${date(f.deliveryDate)}` : ""} · ${viaHub ? "to be delivered by a VeilWish agent" : "to be delivered by the vendor"}`],
                   ["Message", f.giftMessage || "No message"],
                   ["Privacy", `${f.revealSender ? "Name revealed after delivery" : "Anonymous"} · ${f.hidePrice ? "price hidden" : "price shown"} · ${f.discreetPackaging ? "discreet packaging" : "standard packaging"}`],
-                  ["Payment", `${f.method} (simulated)`],
                 ].map(([k, v]) => (
                   <div key={k} className="grid grid-cols-[110px_1fr] gap-3 py-2.5">
                     <dt className="text-ink-500">{k}</dt>
@@ -415,7 +417,7 @@ function CheckoutInner() {
                 ))}
               </dl>
               {pricing?.planRequired && (
-                <Notice tone="warning" title="A VeilWish (SecretWish) plan is needed for this gift">
+                <Notice tone="warning" title="A VeilWish plan is needed for this gift">
                   Your free first gift has been used (or this gift is over {fmt(meta?.freeSampleLimitUsd ?? 100)}). Pay for a plan with our payment partner; you&apos;ll come
                   straight back here to finish your gift.
                   <div className="mt-3 grid gap-2">
@@ -435,7 +437,8 @@ function CheckoutInner() {
                   {planChoice.error && <p role="alert" className="mt-2 text-danger-700">{planChoice.error.message}</p>}
                 </Notice>
               )}
-              {create.error && <Notice tone="danger">{create.error.message}</Notice>}
+              {changed && !create.error && <Notice tone="info" title="You've changed this gift">You haven&apos;t paid yet, so we&apos;ll save these details in place of order {order!.reference} when you continue.</Notice>}
+              {create.error && <Notice tone="danger">{serverErrors?.promoCode?.[0] ?? create.error.message}</Notice>}
             </section>
           )}
 
@@ -446,11 +449,12 @@ function CheckoutInner() {
             {step < steps.length - 1 ? (
               <Button onClick={next}>Continue</Button>
             ) : (
-              <Button variant="gold" size="lg" icon={Lock} loading={create.pending} disabled={pricing?.planRequired} onClick={placeOrder}>
-                {order ? "Complete payment" : "Confirm & pay"} {pricing ? fmt(pricing.total) : ""}
+              <Button variant="gold" size="lg" icon={Lock} loading={create.pending} disabled={pricing?.planRequired && (!order || changed)} onClick={placeOrder}>
+                {order && !changed ? `Complete payment ${fmt(order.total)}` : `Confirm & pay ${pricing ? fmt(pricing.total) : ""}`}
               </Button>
             )}
           </div>
+          {step === steps.length - 1 && <PayingAccepts className="mt-4 text-right" />}
         </Card>
 
         <aside aria-label="Order summary" className="overflow-hidden rounded-3xl bg-gradient-to-b from-plum-800 to-plum-950 text-ivory-50 shadow-[var(--shadow-pop)] lg:sticky lg:top-24">
@@ -467,16 +471,16 @@ function CheckoutInner() {
             </div>
             <dl className="mt-6 space-y-2 text-sm">
               <Row k={`Subtotal (${pricing?.qty ?? f.quantity})`} v={fmt(pricing?.subtotal ?? unit * f.quantity)} />
-              <Row k={`Delivery · ${f.deliveryOption}`} v={pricing ? (pricing.deliveryFee ? fmt(pricing.deliveryFee) : "Free") : "—"} />
+              <Row k={quote ? "Delivery" : `Delivery · ${f.deliveryOption}`} v={quote ? "Included" : pricing ? (pricing.deliveryFee ? fmt(pricing.deliveryFee) : "Free") : "—"} />
               {!!pricing?.discount && <Row k="Discount" v={`−${fmt(pricing.discount)}`} />}
               <Row k="VAT (7.5%)" v={pricing ? fmt(pricing.tax) : "—"} />
-              <Row k="SecretWish fee" v={pricing?.freeSample ? "Free first gift" : "Included in plan"} />
+              <Row k="VeilWish fee" v={pricing?.freeSample ? "Free first gift" : "Included in plan"} />
             </dl>
             <div className="mt-5 flex items-baseline justify-between border-t border-white/15 pt-4">
               <span className="font-display text-lg">Total to pay</span>
               <span className="font-display text-2xl font-semibold tabular">{pricing ? fmt(pricing.total) : "—"}</span>
             </div>
-            <p className="mt-1 text-right text-[11px] text-plum-300">Prices in USD base · shown at the recorded sample rate</p>
+            <p className="mt-1 text-right text-[11px] text-plum-300">Prices are set in US dollars and converted at our current rate</p>
           </div>
           <p className="flex items-center gap-2 bg-black/20 px-6 py-3 text-xs text-plum-200">
             <Package className="size-4 text-gold-300" aria-hidden /> Wrapped discreetly · tracked end to end
@@ -486,9 +490,8 @@ function CheckoutInner() {
 
       <PaymentSheet
         order={sheetOpen && !paid ? order : null}
-        method={f.method}
         onClose={() => {
-          toast({ tone: "info", title: "Payment not completed", body: `Order ${order?.reference} is saved. Finish payment here or from My gifts.` });
+          toast({ tone: "info", title: "Payment not completed", body: `Order ${order?.reference} is saved. You can still change the details here, or pay from My gifts.` });
           setSheetOpen(false);
         }}
         onPaid={() => setPaid(true)}

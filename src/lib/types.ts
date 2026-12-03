@@ -47,10 +47,10 @@ export type SenderOrder = {
   refundStatus: string;
   vendor: { id: string; name: string };
   lines: { productName: string; emoji: string; quantity: number; unitPrice: number; customisation: string; total: number }[];
-  money: { subtotal: number; deliveryFee: number; tax: number; discount: number; total: number; fxRateNgn: number };
+  money: { subtotal: number; deliveryFee: number; /** A store's quote, which covers delivery. */ deliveryIncluded?: boolean; tax: number; discount: number; total: number; fxRateNgn: number };
   recipient: {
     name: string; address: string; city: string; viaWishlist: boolean;
-    /** For recipients not on SecretWish: their email (if given), when they were last invited, and why an invite can't be sent now. */
+    /** For recipients not on VeilWish: their email (if given), when they were last invited, and why an invite can't be sent now. */
     email: string | null; onSecretWish: boolean; invitedAt: string | null; inviteBlocked: string | null;
   };
   gift: { giftMessage: string; personalisation: string; revealSender: boolean; discreetPackaging: boolean; hidePriceFromRecipient: boolean; budgetMin: number; budgetMax: number };

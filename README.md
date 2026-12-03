@@ -1,8 +1,8 @@
-# SecretWish — Sender
+# VeilWish — Sender
 
 The gifting experience: discover gifts, open wishlists, brief custom surprises within a budget, check out discreetly and track every gift.
 
-Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Recharts · lucide-react. All data comes from the SecretWish .NET API (`../Backend`).
+Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Recharts · lucide-react. All data comes from the VeilWish .NET API (`../Backend`).
 
 ## Run
 

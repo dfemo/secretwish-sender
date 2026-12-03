@@ -3,8 +3,8 @@ import "./globals.css";
 import Providers from "./providers";
 
 export const metadata: Metadata = {
-  title: { default: "SecretWish", template: "%s · SecretWish" },
-  description: "Send a secret surprise or gift from a wishlist (prototype).",
+  title: { default: "VeilWish", template: "%s · VeilWish" },
+  description: "Send a secret surprise or gift from a wishlist.",
   robots: { index: false, follow: false },
 };
 

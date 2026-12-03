@@ -30,9 +30,9 @@ export default function AccountPage() {
       <section aria-label="Your account" className="mb-10 grid items-start gap-4 sm:gap-6 lg:grid-cols-2">
         <PlanSummaryCard audience="customer" onManage={() => setPlansOpen(true)} />
         <div className="lg:row-span-2">
-          <ProfileDetails description="How VeilWish (SecretWish) reaches you, and where gifts sent to you are delivered. Your date of birth lets us send you birthday wishes." />
+          <ProfileDetails description="How VeilWish reaches you, and where gifts sent to you are delivered. Your date of birth lets us send you birthday wishes." />
         </div>
-        <NotificationPreferences showWishlist={false} />
+        <NotificationPreferences orderHint="When a vendor quotes, and when your gift is dispatched, delayed or delivered." />
       </section>
       <h2 id="support" className="mb-4 scroll-mt-24 font-display text-2xl font-semibold text-plum-900">
         Help & support

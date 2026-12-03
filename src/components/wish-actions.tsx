@@ -78,7 +78,7 @@ export function SourceWishModal({ token, wish, ownerName, onClose }: { token: st
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <Notice className="sm:col-span-2" tone="info">
-          Approved SecretWish vendors quote to find this for {ownerName}. You choose a quote and pay; we deliver to {ownerName} without showing you their address, and keep it a surprise.
+          Approved VeilWish vendors quote to find this for {ownerName}. You choose a quote and pay; we deliver to {ownerName} without showing you their address, and keep it a surprise.
         </Notice>
         {wish.url && <p className="text-sm sm:col-span-2">Link they shared: <a className="font-semibold text-plum-700 underline" href={wish.url} target="_blank" rel="noopener noreferrer nofollow">{new URL(wish.url).hostname}</a></p>}
         <Field label={`Budget from (${money.symbol})`}>{(id) => <Input id={id} inputMode="decimal" value={form.min} onChange={(e) => setForm({ ...form, min: e.target.value.replace(/[^\d.]/g, "") })} />}</Field>
@@ -122,7 +122,6 @@ export function SendCashModal({ token, wish, ownerName, onClose }: { token: stri
     return (
       <PaymentSheet
         order={{ id: gift.id, reference: gift.reference, total: gift.totalUsd }}
-        method="Card"
         payPath={`/sender/cash-gifts/${gift.id}/pay`}
         onClose={onClose}
         onPaid={() => { toast({ tone: "success", title: `Cash sent to ${ownerName}`, body: `${fmt(gift.amountUsd)} is on its way.` }); onClose(); }}
@@ -134,7 +133,7 @@ export function SendCashModal({ token, wish, ownerName, onClose }: { token: stri
       onClose={onClose}
       size="sm"
       title={`Send cash to ${ownerName}`}
-      description={wish?.notes ? `“${wish.notes}”` : "Money instead of a gift, sent through SecretWish."}
+      description={wish?.notes ? `“${wish.notes}”` : "Money instead of a gift, sent through VeilWish."}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
@@ -162,7 +161,7 @@ export function SendCashModal({ token, wish, ownerName, onClose }: { token: stri
         )}
         <Field label="Message (optional)">{(id) => <Textarea id={id} maxLength={300} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} />}</Field>
         <Switch checked={form.reveal} onChange={(v) => setForm({ ...form, reveal: v })} label="Tell them it's from me" description="Otherwise it arrives from “a secret admirer”." />
-        <p className="text-xs text-ink-500">A small SecretWish fee is added at payment; {ownerName} receives the full amount.</p>
+        <p className="text-xs text-ink-500">A small VeilWish fee is added at payment; {ownerName} receives the full amount.</p>
         {create.error && <Notice tone="danger">{create.error.message}</Notice>}
       </div>
     </Modal>

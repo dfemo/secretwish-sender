@@ -34,7 +34,7 @@ function BrowseInner() {
 
   return (
     <>
-      <PageHeader title="Discover gifts" description="Every gift is from an approved SecretWish vendor and ships in discreet packaging." />
+      <PageHeader title="Discover gifts" description="Every gift is from an approved VeilWish vendor and ships in discreet packaging." />
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <SearchInput value={search} onChange={setSearch} label="Search gifts" placeholder="Search gifts or vendors" className="min-w-[220px] flex-1" />
         <label htmlFor="sort" className="sr-only">

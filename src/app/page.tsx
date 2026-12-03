@@ -75,7 +75,7 @@ export default function SenderHome() {
           </Link>
         </div>
         {data.user.plan === "Free" && !data.user.usedFreeSample && (
-          <p className="mt-6 inline-block rounded-xl bg-gold-500/15 px-3 py-2 text-xs text-gold-300">Your first gift up to {fmt(meta?.freeSampleLimitUsd ?? 100)} is free of SecretWish fees.</p>
+          <p className="mt-6 inline-block rounded-xl bg-gold-500/15 px-3 py-2 text-xs text-gold-300">Your first gift up to {fmt(meta?.freeSampleLimitUsd ?? 100)} is free of VeilWish fees.</p>
         )}
       </section>
 
