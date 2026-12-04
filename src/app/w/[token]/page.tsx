@@ -33,6 +33,7 @@ type Shared = {
   blockedReason?: string | null;
   /** Why you can't gift anything yet (no date of birth on your account), or null. */
   senderBlocked?: string | null;
+  senderBlacklisted?: boolean;
 };
 
 /** "Gifted" the first time, "Gifted ×N" when several people have given it. */
@@ -98,7 +99,7 @@ export default function SharedWishlistPage() {
         </Notice>
       )}
       {data.senderBlocked && !data.blacklisted && !data.closed && (
-        <Notice className="mb-6" tone="warning" title="Add your date of birth to gift">{data.senderBlocked}</Notice>
+        <Notice className="mb-6" tone="warning" title={data.senderBlacklisted ? "You can't send gifts right now" : "Add your date of birth to gift"}>{data.senderBlocked}</Notice>
       )}
       {data.state === "Fulfilled" && (
         <Notice className="mb-6" tone="success" title={`Every wish on ${data.owner.firstName}'s list has been gifted`}>
@@ -178,7 +179,7 @@ export default function SharedWishlistPage() {
                 <span className="text-sm font-bold tabular">{shortOfAmount && cashSent > 0 ? `${fmt(cashLeft!)} left` : price != null ? `${it.kind === "Custom" ? "~" : ""}${fmt(price)}` : ""}</span>
                 {!giftable ? (
                   <span className="text-xs text-ink-400">
-                    {data.closed ? "List closed" : data.blacklisted ? "Paused" : done ? "Fulfilled" : taken ? "Taken" : mine ? "Done, thank you" : data.senderBlocked ? "Add your date of birth" : "Not available"}
+                    {data.closed ? "List closed" : data.blacklisted ? "Paused" : done ? "Fulfilled" : taken ? "Taken" : mine ? "Done, thank you" : data.senderBlacklisted ? "Not available" : data.senderBlocked ? "Add your date of birth" : "Not available"}
                   </span>
                 ) : it.kind === "Catalog" ? (
                   <Link href={`/checkout?product=${p!.id}&wl=${data.token}&item=${it.id}`} className="inline-flex items-center gap-1 rounded-lg bg-plum-800 px-3 py-1.5 text-xs font-semibold text-ivory-50 hover:bg-plum-700">
