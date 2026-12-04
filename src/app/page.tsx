@@ -9,6 +9,7 @@ import { useSession } from "@/shared/lib/session";
 import { date } from "@/shared/lib/format";
 import { ButtonLink, Card, ErrorState, PageSkeleton, ProductArt, StatusBadge, cx, useGreeting } from "@/shared/ui/primitives";
 import { PlanSummaryCard } from "@/shared/ui/pricing";
+import { TotalCard, type GiftTotal } from "@/shared/ui/total-card";
 import { ProductCard } from "@/components/product-card";
 import { WishlistTile } from "@/components/wishlist-tile";
 import { recentlyViewed, type Product, type WishlistCard } from "@/lib/types";
@@ -19,6 +20,7 @@ type Home = {
   recommended: Product[];
   activeOrders: { id: string; reference: string; status: string; createdAt: string; recipientName: string; deliveryDate: string; product: string; emoji: string; vendor: string }[];
   stats: { sent: number; active: number; openSurprises: number; newQuotes: number };
+  totals?: GiftTotal;
   wishlists: WishlistCard[];
 };
 
@@ -79,7 +81,10 @@ export default function SenderHome() {
         )}
       </section>
 
-      <PlanSummaryCard audience="customer" manageHref="/account?plans=1" />
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        {data.totals && <TotalCard label="Total gifted" total={data.totals} countLabel="Gifts" name={data.user.name} note="Gifts and cash you've paid for, not counting delivery, tax and fees." />}
+        <PlanSummaryCard audience="customer" manageHref="/account?plans=1" />
+      </div>
 
       {data.activeOrders.length > 0 && (
         <section aria-labelledby="active-h">
