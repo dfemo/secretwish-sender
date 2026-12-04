@@ -18,7 +18,7 @@ export default function OrdersPage() {
 
   return (
     <>
-      <PageHeader title="My gifts" description="Track every surprise you've sent. Updates never reveal the gift to the recipient." />
+      <PageHeader title="My gifts" description="Track every surprise you've sent. Updates never reveal the gift to the recipient." actions={<ButtonLink href="/wishlists?tab=gifted" variant="secondary" size="sm">See by wishlist</ButtonLink>} />
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Tabs
           className="w-fit"

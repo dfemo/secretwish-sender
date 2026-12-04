@@ -1,15 +1,31 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Gift, Link2 } from "lucide-react";
 import { usePagedApi } from "@/shared/lib/api";
 import { PagedFooter } from "@/shared/ui/data";
-import { Button, Card, EmptyState, ErrorState, Field, Input, PageHeader, SearchInput, Skeleton } from "@/shared/ui/primitives";
+import { Button, Card, EmptyState, ErrorState, Field, Input, PageHeader, SearchInput, Skeleton, Tabs } from "@/shared/ui/primitives";
+import { GiftedWishlists } from "@/components/gifted-wishlists";
 import { WishlistTile } from "@/components/wishlist-tile";
 import type { WishlistCard } from "@/lib/types";
 
+/** Wishlists to gift from, and the sender's record of the ones they've already gifted from (also at ?tab=gifted). */
 export default function WishlistsPage() {
+  const [tab, setTab] = useState<"browse" | "gifted">("browse");
+  useEffect(() => {
+    if (new URL(window.location.href).searchParams.get("tab") === "gifted") setTab("gifted");
+  }, []);
+  return (
+    <>
+      <PageHeader title="Wishlists" description="Gift exactly what they hoped for. Their address stays private — we deliver for you." />
+      <Tabs className="mb-6 w-fit max-w-full" value={tab} onChange={setTab} tabs={[{ value: "browse", label: "Find a wishlist" }, { value: "gifted", label: "Wishlists I've gifted" }]} />
+      {tab === "gifted" ? <GiftedWishlists /> : <FindWishlist />}
+    </>
+  );
+}
+
+function FindWishlist() {
   const router = useRouter();
   const [link, setLink] = useState("");
   const [linkError, setLinkError] = useState<string | null>(null);
@@ -27,7 +43,6 @@ export default function WishlistsPage() {
 
   return (
     <>
-      <PageHeader title="Wishlists" description="Gift exactly what they hoped for. Their address stays private — we deliver for you." />
       <Card className="mb-8 p-5">
         <form
           className="flex flex-wrap items-end gap-3"
