@@ -39,6 +39,9 @@ type Shared = {
 /** "Gifted" the first time, "Gifted ×N" when several people have given it. */
 const giftedLabel = (times: number) => (times > 1 ? `Gifted ×${times}` : "Gifted");
 
+/** A wish somebody can still act on: not fulfilled, not someone else's, and not one this sender has already completed. */
+const stillOpen = (i: SharedWish) => !i.fulfilled && i.claim?.state !== "Fulfilled" && (i.claim?.mine ? i.claim.status === "Claimed" : i.claim?.state !== "Taken");
+
 export default function SharedWishlistPage() {
   const { token } = useParams<{ token: string }>();
   const { data, error, loading, reload } = useApi<Shared>(`/sender/wishlists/shared/${token}`);
@@ -103,7 +106,7 @@ export default function SharedWishlistPage() {
       )}
       {data.state === "Fulfilled" && (
         <Notice className="mb-6" tone="success" title={`Every wish on ${data.owner.firstName}'s list has been gifted`}>
-          Each wish is fulfilled by one person, so there&apos;s nothing left to pick. You can still send {data.owner.firstName} cash.
+          Each wish is fulfilled by one person, so there&apos;s nothing left to send.
         </Notice>
       )}
       {claim.error && <Notice className="mb-6" tone="danger">{claim.error.message}</Notice>}
@@ -216,7 +219,8 @@ export default function SharedWishlistPage() {
           );
         })}
       </ul>
-      {!data.closed && !data.blacklisted && !data.senderBlocked && <p className="mt-10 text-center text-sm text-ink-500">
+      {/* Offered while something on the list is still open (or it has no wishes); not once every wish is done or being fulfilled. */}
+      {!data.closed && !data.blacklisted && !data.senderBlocked && (data.items.length === 0 || data.items.some(stillOpen)) && <p className="mt-10 text-center text-sm text-ink-500">
         Not sure what to pick? <button type="button" className="font-semibold text-plum-700 underline" onClick={() => setCash("any")}>Send {data.owner.firstName} cash instead</button>
       </p>}
       {sourcing && <SourceWishModal token={data.token} wish={sourcing} ownerName={data.owner.firstName} onClose={() => setSourcing(null)} />}

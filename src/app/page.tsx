@@ -81,7 +81,7 @@ export default function SenderHome() {
         )}
       </section>
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
+      <div className={cx("grid items-start gap-6", data.totals && "md:grid-cols-[minmax(0,380px)_minmax(0,1fr)]")}>
         {data.totals && <TotalCard label="Total gifted" total={data.totals} countLabel="Gifts" name={data.user.name} note="Gifts and cash you've paid for, not counting delivery, tax and fees." />}
         <PlanSummaryCard audience="customer" manageHref="/account?plans=1" />
       </div>
