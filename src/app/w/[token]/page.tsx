@@ -41,9 +41,7 @@ const giftedLabel = (times: number) => (times > 1 ? `Gifted ×${times}` : "Gifte
 export default function SharedWishlistPage() {
   const { token } = useParams<{ token: string }>();
   const { data, error, loading, reload } = useApi<Shared>(`/sender/wishlists/shared/${token}`);
-  const { fmt: fmtViewer, fmtIn } = useSession();
-  // Prices show in the currency the owner set the wishlist in.
-  const fmt = (usd: number | null | undefined) => (data?.currency ? fmtIn(usd, data.currency) : fmtViewer(usd));
+  const { currency, fmtWish } = useSession();
   const [sourcing, setSourcing] = useState<SharedWish | null>(null);
   const [cash, setCash] = useState<SharedWish | "any" | null>(null);
   const toast = useToast();
@@ -122,6 +120,8 @@ export default function SharedWishlistPage() {
           const done = it.claim?.state === "Fulfilled" || it.fulfilled;
           const blocked = data.closed || !!data.blacklisted || !!data.senderBlocked;
           const giftable = !blocked && !taken && !done && (!mine || it.claim?.status === "Claimed") && (it.kind !== "Catalog" || !!p?.available);
+          // Prices show in the currency the owner set the wishlist in, as they typed them.
+          const fmt = (usd: number | null | undefined) => fmtWish(usd, it.typed, data.currency ?? currency);
           const price = p?.priceUsd ?? it.cashAmountUsd ?? it.estimatedPriceUsd;
           // Cash wishes can be shared: part sent, the rest still to come.
           const cashLeft = it.kind === "Cash" ? (it.cashRemainingUsd ?? null) : null;

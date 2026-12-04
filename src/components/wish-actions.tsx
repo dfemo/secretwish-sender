@@ -4,14 +4,14 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, useMutation } from "@/shared/lib/api";
 import { useSession } from "@/shared/lib/session";
-import { currencySymbol } from "@/shared/lib/format";
+import { currencySymbol, wishAmount, type TypedAmount } from "@/shared/lib/format";
 import { Button, Field, Input, Notice, Select, Switch, Textarea } from "@/shared/ui/primitives";
 import { Modal, useToast } from "@/shared/ui/overlay";
 import { PaymentSheet } from "@/components/payment-sheet";
 
 export type SharedWish = {
   id: string; kind: "Catalog" | "Custom" | "Cash"; name: string; notes: string; quantity: number; fulfilled: boolean; category: string; categoryId: string | null;
-  url: string | null; imageUrl: string | null; estimatedPriceUsd: number | null; cashAmountUsd: number | null;
+  url: string | null; imageUrl: string | null; estimatedPriceUsd: number | null; cashAmountUsd: number | null; typed?: TypedAmount;
   /** Cash wishes can be shared: what's been sent so far, what's left, and whether someone sent part of it and let others finish. */
   cashRaisedUsd?: number | null; cashRemainingUsd?: number | null; partial?: boolean;
   /** One sender per wish. state: Open, Taken (someone else is fulfilling it) or Fulfilled; mine: you hold it, and status says how far it is
@@ -21,13 +21,13 @@ export type SharedWish = {
 };
 
 /** Amounts are typed in the viewer's chosen currency and sent to the API in USD. */
-function useMoneyInput() {
+function useMoneyInput(typed?: TypedAmount) {
   const { currency, rate } = useSession();
   const fx = rate(currency);
   return {
     symbol: currencySymbol(currency),
     // Whole units when they're whole, otherwise to the cent (so $0.09 doesn't show as 0).
-    show: (usd: number | null | undefined) => (usd == null ? "" : String(Math.round(usd * fx * 100) / 100)),
+    show: (usd: number | null | undefined) => (usd == null ? "" : String(Math.round(wishAmount(usd, typed, currency, fx) * 100) / 100)),
     toUsd: (v: string) => Math.round((Number(v || 0) / fx) * 100) / 100,
   };
 }
@@ -35,7 +35,7 @@ function useMoneyInput() {
 /** Asks approved vendors to quote for a custom wish; quotes arrive under Surprises and paying one delivers privately to the owner. */
 export function SourceWishModal({ token, wish, ownerName, onClose }: { token: string; wish: SharedWish; ownerName: string; onClose: () => void }) {
   const { meta } = useSession();
-  const money = useMoneyInput();
+  const money = useMoneyInput(wish.typed);
   const router = useRouter();
   const toast = useToast();
   const est = wish.estimatedPriceUsd;
@@ -103,8 +103,9 @@ type CashGift = { id: string; reference: string; amountUsd: number; feeUsd: numb
 
 /** Sends money for a "cash instead" wish (or any amount). The sender pays amount + fee; the owner is paid the amount. */
 export function SendCashModal({ token, wish, ownerName, onClose }: { token: string; wish: SharedWish | null; ownerName: string; onClose: () => void }) {
-  const { fmt } = useSession();
-  const money = useMoneyInput();
+  const { fmt: fmtUsd, fmtWish } = useSession();
+  const fmt = (usd: number) => fmtWish(usd, wish?.typed);
+  const money = useMoneyInput(wish?.typed);
   const toast = useToast();
   // Suggest what's still needed; they can send less and leave the rest to others.
   const rest = wish?.cashRemainingUsd ?? null;
@@ -124,7 +125,7 @@ export function SendCashModal({ token, wish, ownerName, onClose }: { token: stri
         order={{ id: gift.id, reference: gift.reference, total: gift.totalUsd }}
         payPath={`/sender/cash-gifts/${gift.id}/pay`}
         onClose={onClose}
-        onPaid={() => { toast({ tone: "success", title: `Cash sent to ${ownerName}`, body: `${fmt(gift.amountUsd)} is on its way.` }); onClose(); }}
+        onPaid={() => { toast({ tone: "success", title: `Cash sent to ${ownerName}`, body: `${wish ? fmt(gift.amountUsd) : fmtUsd(gift.amountUsd)} is on its way.` }); onClose(); }}
       />
     );
   return (
